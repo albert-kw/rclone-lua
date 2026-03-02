@@ -5,3 +5,6 @@ librclone.so
 /.cache
 /.luarocks
 build/
+/luarocks
+/lua
+/lua_modules
