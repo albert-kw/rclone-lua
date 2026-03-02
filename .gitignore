@@ -1,0 +1,7 @@
+librclone.so
+*.dll
+*.dylib
+*.rockspec
+/.cache
+/.luarocks
+build/
