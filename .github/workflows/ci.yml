@@ -1,0 +1,71 @@
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    env:
+      # Which rclone release tag to use when cloning the upstream repo (override via repo variables if desired)
+      RCLONE_RELEASE_TAG: 'main'
+      # Point the runtime loader to the librclone we build in the repo
+      RCLONE_LIB_PATH: ${{ github.workspace }}/rclone/librclone.so
+      # Allow the dynamic loader to find the built shared object when required
+      LD_LIBRARY_PATH: ${{ github.workspace }}/rclone:${{ env.LD_LIBRARY_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go 1.25
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.25'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y liblua5.3-dev luarocks build-essential pkg-config curl
+
+      - name: Build librclone
+        run: |
+          # Clone upstream rclone at the requested tag/branch so we can build librclone
+          echo "Cloning rclone at tag/branch: $RCLONE_RELEASE_TAG"
+          git clone --depth 1 --branch "$RCLONE_RELEASE_TAG" https://github.com/rclone/rclone.git rclone
+          cd rclone
+          go mod download
+          go build --buildmode=c-shared -o librclone.so ./librclone
+
+      - name: Run prepack to include native libs into rock
+        run: |
+          chmod +x rclone-lua/scripts/prepack.sh
+          # ensure Go 1.25 is on PATH in the runner
+          echo "Using go: $(which go) $(go version)"
+          ./rclone-lua/scripts/prepack.sh
+
+      - name: Verify librclone exports
+        run: |
+          echo "librclone location: $RCLONE_LIB_PATH"
+          ls -lh rclone/librclone.so
+          nm -D rclone/librclone.so | egrep "Rclone(Initialize|Finalize|RPC|FreeString|RcatFrom)" || true
+
+      - name: Build Lua C shim
+        run: |
+          chmod +x rclone-lua/build.sh
+          ./rclone-lua/build.sh
+
+      - name: Install lua-cjson into local tree
+        run: |
+          chmod +x rclone-lua/scripts/install_cjson.sh
+          (cd rclone-lua && ./scripts/install_cjson.sh)
+
+      - name: Run unit tests
+        run: |
+          cd rclone-lua
+          echo "RCLONE_LIB_PATH=$RCLONE_LIB_PATH"
+          lua5.3 tests/test_api.lua
+          lua5.3 tests/test_remote.lua
+
+      - name: Run integration tests (local)
+        run: |
+          cd rclone-lua
+          echo "RCLONE_LIB_PATH=$RCLONE_LIB_PATH"
+          lua5.3 tests/integration_test_local.lua
