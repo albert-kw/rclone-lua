@@ -1,5 +1,6 @@
 local rc = require("rclone.rc")
 local fs_helpers = require("rclone.fs")
+local providers = pcall(require, "rclone.providers") and require("rclone.providers") or nil
 
 local M = {
   initialize = rc.initialize,
@@ -9,6 +10,14 @@ local M = {
   version = rc.version,
   list = rc.list,
   make_fs = fs_helpers.make_fs,
+  providers = providers,
 }
+
+-- Convenience: copy provider helper functions to top-level if available
+if providers then
+  for k, v in pairs(providers) do
+    if M[k] == nil then M[k] = v end
+  end
+end
 
 return M

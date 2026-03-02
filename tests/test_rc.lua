@@ -1,4 +1,9 @@
 -- Minimal test: initialize, call core/version and finalize
+
+-- Make local luarocks tree available to lua5.3
+package.path = "./lua_modules/share/lua/5.3/?.lua;./lua_modules/share/lua/5.3/?/init.lua;" .. package.path
+package.cpath = "./lua_modules/lib/lua/5.3/?.so;" .. package.cpath
+
 local ok, rclone = pcall(require, "rclone")
 if not ok then
   print("SKIP: rclone lua module not available: ", rclone)
