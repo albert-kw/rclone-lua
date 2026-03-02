@@ -8,26 +8,33 @@ if not ok_native then
   if env then
     hint = hint .. " RCLONE_LIB_PATH=" .. env .. "."
   end
-  error("Failed to load native librclone Lua module 'librclone'." .. hint .. "\nPlease compile the C shim and ensure it is available in package.cpath.")
+  -- Make it a non-fatal error for unit tests that don't need librclone. Provide a loader function.
+  native = nil
+  function _M._native_unavailable()
+    error("native librclone module 'librclone' not available." .. hint)
+  end
+else
+  -- native provided; expose wrappers
+  _M._native = native
 end
 
--- JSON handling: prefer lua-cjson, fall back to dkjson (pure lua)
-local cjson_ok, cjson = pcall(require, "cjson")
-if not cjson_ok then
-  local dk_ok, dkjson = pcall(require, "dkjson")
-  if not dk_ok then
-    error("rclone.lua requires a JSON library: lua-cjson or dkjson")
-  end
-  cjson = { encode = dkjson.encode, decode = dkjson.decode }
+-- JSON handling: require lua-cjson (fast C module built for Lua 5.3)
+local ok, cjson = pcall(require, "cjson")
+if not ok then
+  error("rclone.lua requires 'lua-cjson' compiled for Lua 5.3.\n" ..
+    "Install it into the local luarocks tree with:\n\n  LUA_INCDIR=/usr/include/lua5.3 LUA_LIBDIR=/usr/lib/x86_64-linux-gnu \\n+    luarocks --tree=./lua_modules install lua-cjson\n\n" ..
+    "Or run: ./scripts/install_cjson.sh\n")
 end
 
 function _M.initialize()
-  native.initialize()
+  if not _M._native then _M._native_unavailable() end
+  _M._native.initialize()
   return true
 end
 
 function _M.finalize()
-  native.finalize()
+  if not _M._native then _M._native_unavailable() end
+  _M._native.finalize()
   return true
 end
 
@@ -39,7 +46,8 @@ function _M.rpc(method, input)
   elseif type(input) ~= "string" then
     input = tostring(input)
   end
-  local out_raw, status = native.rpc(method, input)
+  if not _M._native then _M._native_unavailable() end
+  local out_raw, status = _M._native.rpc(method, input)
   if out_raw == nil then
     return nil, status
   end
@@ -54,6 +62,10 @@ end
 
 function _M.version()
   return _M.rpc("core/version", "{}")
+end
+
+function _M.native_available()
+  return _M._native ~= nil
 end
 
 function _M.list(fs, remote, opt)

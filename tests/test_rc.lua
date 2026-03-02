@@ -23,5 +23,6 @@ else
   print("WARN: unexpected core/version response:", res)
 end
 
+-- finalize only if initialize succeeded earlier
 rclone.finalize()
 print("Test finished")

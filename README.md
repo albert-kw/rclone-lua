@@ -3,35 +3,41 @@
 Lightweight Lua bindings for rclone using the librclone C shared library.
 
 This package provides a small, dependency-light Lua API that calls into
-`librclone` (the C shared library built from the rclone project) via LuaJIT FFI
-(or a compatible `ffi` module). It exposes a thin wrapper around the rclone
-RC (remote control) interface so you can use rclone functionality from any
-Lua program.
+`librclone` (the C shared library built from the rclone project) via a Lua
+C shim. It exposes a thin wrapper around the rclone RC (remote control)
+interface so you can use rclone functionality from plain Lua 5.3 programs.
 
-Key points
-- Requires a built `librclone` shared library (see rclone/librclone README).
-- Requires LuaJIT (the module uses `ffi`) and a JSON library (`lua-cjson` or `dkjson`).
-- Tests skip if `librclone` is not found.
+Quick start
 
-Usage
+- Build rclone's `librclone` shared library (from the rclone repo):
 
-1. Build librclone from the rclone repo:
+  go build --buildmode=c-shared -o librclone.so github.com/rclone/rclone/librclone
 
-   go build --buildmode=c-shared -o librclone.so github.com/rclone/rclone/librclone
+- Build the Lua C shim and place it under the project's `lua_modules` tree:
 
-2. Place `librclone.so` on `LD_LIBRARY_PATH` (Linux) or set environment
-   variable `RCLONE_LIB_PATH` to point to the library file.
+  ./build.sh
 
-3. Install dependencies and rockspec (optional):
+- Install `lua-cjson` into the project's local luarocks tree (Lua 5.3):
 
-   luarocks make rclone-0.1-1.rockspec
+  ./scripts/install_cjson.sh
 
-4. Example:
+- Run the example or tests:
 
-   lua examples/quickstart.lua
+  lua5.3 examples/quickstart.lua
+  lua5.3 tests/test_rc.lua
 
 Notes
-- This initial port provides a safe, minimal FFI wrapper and convenience
-  helpers to call rclone RC methods. Feature-complete provider-specific
-  helpers are left to subsequent iterations; the wrapper supports passing
-  remote configuration maps so all backends supported by rclone are usable.
+- The native `librclone` shared library must be present and accessible. You
+  can set `RCLONE_LIB_PATH` to point to the library path if needed, or place
+  `librclone.so` in a directory on `LD_LIBRARY_PATH`.
+- The library requires `lua-cjson` compiled for Lua 5.3; use the included
+  `scripts/install_cjson.sh` to install it into the local `lua_modules`.
+- The API supports passing either a remote name string (e.g. "s3:bucket")
+  or a config table as the `fs` parameter to rc calls (this allows using
+  dynamic per-call configs without writing rclone config files).
+
+Next steps / TODO
+
+1) Add more high-level helpers (copy/sync/upload streaming) and tests.
+2) Add CI steps to build rclone's librclone and run the test suite.
+3) Improve docs and examples for provider configs and Remote objects.
