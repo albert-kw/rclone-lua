@@ -166,11 +166,31 @@ function _M.put(dstFs, dstRemote, content, opts)
   local base = src_path:match(".*/(.*)$") or src_path
   local srcFs = fs_helpers.make_fs("local", { _root = dir })
 
-  -- perform copyfile src -> dst
+  -- Try to use native rcat_from_file if available and dstFs is a simple string
   local ok, res_or_err, status
-  ok, res_or_err, status = pcall(function()
-    return rc.rpc("operations/copyfile", { srcFs = srcFs, srcRemote = base, dstFs = normalize_fs(dstFs), dstRemote = dstRemote or "" })
-  end)
+  if rc._native and type(dstFs) ~= "table" then
+    -- call native rcat_from_file(dstFs, dstRemote, src_path)
+    local out_raw, st = rc._native.rcat_from_file(tostring(normalize_fs(dstFs)), dstRemote or "", src_path)
+    if out_raw == nil then
+      -- native reported error status
+      ok, res_or_err = false, string.format("native rcat_from_file failed (status=%s)", tostring(st))
+      status = st
+    else
+      -- try decode JSON
+      local cjson = require("cjson")
+      local dec_ok, decoded = pcall(cjson.decode, out_raw)
+      if dec_ok then
+        ok, res_or_err, status = true, decoded, st
+      else
+        ok, res_or_err, status = true, out_raw, st
+      end
+    end
+  else
+    -- perform copyfile src -> dst via RC (fallback)
+    ok, res_or_err, status = pcall(function()
+      return rc.rpc("operations/copyfile", { srcFs = srcFs, srcRemote = base, dstFs = normalize_fs(dstFs), dstRemote = dstRemote or "" })
+    end)
+  end
 
   -- cleanup temp file if we created one
   if not is_path and src_path then

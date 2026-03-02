@@ -16,20 +16,19 @@ fi
 
 mkdir -p "$RCLONE_DIR"
 # If librclone.so is not present, try to build it from the rclone module
-if [ ! -f "$RCLONE_DIR/librclone.so" ]; then
-  echo "librclone.so not found in $RCLONE_DIR"
-  if command -v go >/dev/null 2>&1; then
-    echo "Attempting to build librclone into $RCLONE_DIR"
-    (cd "$ROOT_DIR" && go build --buildmode=c-shared -o "$RCLONE_DIR/librclone.so" github.com/rclone/rclone/librclone)
-  else
-    echo "Go not found; please build librclone.so and place it in $RCLONE_DIR" >&2
+  if [ ! -f "$RCLONE_DIR/librclone.so" ]; then
+    echo "librclone.so not found in $RCLONE_DIR"
+    if command -v go >/dev/null 2>&1; then
+      echo "Attempting to build librclone into $RCLONE_DIR"
+      (cd "$RCLONE_DIR" && go build --buildmode=c-shared -o "$RCLONE_DIR/librclone.so" github.com/rclone/rclone/librclone)
+    else
+      echo "Go not found; please build librclone.so and place it in $RCLONE_DIR" >&2
+    fi
   fi
-fi
 
-gcc -O2 -fPIC -I"$LUAINC" -I"${RCLONE_DIR}" -shared \
+gcc -O2 -fPIC -D_GNU_SOURCE -I"$LUAINC" -I"${RCLONE_DIR}" -shared \
   -o "$OUT_DIR/librclone.so" \
   "${ROOT_DIR}/c/librclone_lua.c" \
-  -L"${RCLONE_DIR}" -lrclone -ldl -lpthread \
-  -Wl,-rpath,"${RCLONE_DIR}"
+  -ldl -lpthread
 
 echo "Built: $OUT_DIR/librclone.so"

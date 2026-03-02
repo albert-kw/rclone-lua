@@ -8,3 +8,7 @@ build/
 /luarocks
 /lua
 /lua_modules
+
+# Ignore prebuilt native shared objects
+lib/*.so
+lib/lua/5.3/*.so

@@ -34,6 +34,17 @@ if status ~= 200 then
   os.exit(1)
 end
 
+-- Also test api.put native path (if available)
+if rclone.rc.native_available() then
+  local put_res, put_status = rclone.api.put(fs, dstfile..".put", srcfile)
+  if put_status and put_status ~= 200 then
+    print("FAIL: api.put native path returned", put_status, put_res)
+    rclone.finalize()
+    os.exit(1)
+  end
+  os.remove(dstfile..".put")
+end
+
 -- stat dst
 local st, ss = rclone.api.stat(fs, dstfile)
 if ss ~= 200 then

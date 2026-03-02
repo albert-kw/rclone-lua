@@ -9,6 +9,7 @@ local M = {
   call = rc.call,
   version = rc.version,
   list = rc.list,
+  rc = rc,
   make_fs = fs_helpers.make_fs,
   providers = providers,
   api = require("rclone.api"),
